@@ -18,6 +18,10 @@ never fetched. Install optional parsers once before disconnecting.
 
 ## Quick start
 
+**On main since v0.3.1** — To try standard input, `--image-alt`, type details
+or full duplicate-key paths, use `python locale_check.py` from a checkout of
+`main`. These changes are pending release.
+
 Download the [Locale Check wheel](https://github.com/volkan-creator/locale-check/releases/download/v0.3.1/locale_check-0.3.1-py3-none-any.whl).
 In a fresh virtual environment, run these commands from the download directory.
 Replace the example paths with your reference and translated files.

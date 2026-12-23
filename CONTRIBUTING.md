@@ -30,7 +30,7 @@ you plan to test. These are starting points in the example above.
 
 | Problem | Where to start in locale_check.py | What to check |
 | --- | --- | --- |
-| [Type errors](https://github.com/volkan-creator/locale-check/issues/2) | The type branch in compare | The menu expects an object. The account expects a string. |
+| [CSV export](https://github.com/volkan-creator/locale-check/issues/10) | The report output in main | Can a spreadsheet show all five findings and preserve the original paths? |
 | [Summary counts](https://github.com/volkan-creator/locale-check/issues/4) | The summary in main | Do the two type mismatches count twice and drop to one under /checkout? |
 
 For a translation problem, [report a case](https://github.com/volkan-creator/locale-check/issues/new?template=translation-check.yml)
