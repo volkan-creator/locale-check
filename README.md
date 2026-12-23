@@ -177,6 +177,11 @@ in YAML to prevent implicit typing.
 Duplicate keys, arrays and non-string leaves are rejected. Missing or extra
 subtrees are reported once at their root.
 
+A `type` finding says which shape was expected and which was found, in both
+text and JSON output. For example, `type "/checkout/menu" expected=object
+actual=string` means the source has a nested object there and the translation
+has a plain string; the reverse reads `expected=string actual=object`.
+
 The checker compares occurrences of `{0}`, `{name}` and `{{user.name}}`
 regardless of order. It treats simple brace tokens as variables even when
 used literally. The default matcher does not parse ICU plurals, escaping rules, printf or HTML.

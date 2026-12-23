@@ -27,6 +27,39 @@ class Tests(unittest.TestCase):
                          [("/a/~0~1", "blank"), ("/b", "type"),
                           ("/c", "missing"), ("/d", "extra")])
 
+    def test_type_direction_both_ways(self):
+        # Object expected, string given: one finding for the whole subtree.
+        self.assertEqual(
+            list(compare({"menu": {"save": "Save", "open": "Open"}},
+                         {"menu": "Menu"})),
+            [{"path": "/menu", "issue": "type",
+              "expected": "object", "actual": "string"}])
+        # String expected, object given.
+        self.assertEqual(
+            list(compare({"account": "My account"},
+                         {"account": {"profile": "Profile"}})),
+            [{"path": "/account", "issue": "type",
+              "expected": "string", "actual": "object"}])
+
+    def test_type_direction_in_text_and_json(self):
+        folder = Path(__file__).parent / "examples" / "review"
+        args = [str(folder / "source.json"), str(folder / "target.json")]
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main(args), 1)
+        self.assertIn('type "/account" expected=string actual=object',
+                      output.getvalue())
+        self.assertIn('type "/checkout/menu" expected=object actual=string',
+                      output.getvalue())
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main([*args, "--json"]), 1)
+        types = {item["path"]: (item["expected"], item["actual"])
+                 for item in json.loads(output.getvalue())
+                 if item["issue"] == "type"}
+        self.assertEqual(types, {"/account": ("string", "object"),
+                                 "/checkout/menu": ("object", "string")})
+
     def test_invalid(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "sample.json"
@@ -95,8 +128,12 @@ class Tests(unittest.TestCase):
         source = Path(__file__).parent / "examples" / "en.json"
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / "target.json"
-            for data, issue in [({}, "missing"), ({"cart": "Cart"}, "type")]:
-                with self.subTest(issue=issue):
+            cases = [({}, {"path": "/cart", "issue": "missing"}),
+                     ({"cart": "Cart"},
+                      {"path": "/cart", "issue": "type",
+                       "expected": "object", "actual": "string"})]
+            for data, finding in cases:
+                with self.subTest(issue=finding["issue"]):
                     target.write_text(json.dumps(data), encoding="utf8")
                     output = io.StringIO()
                     with contextlib.redirect_stdout(output):
@@ -104,7 +141,7 @@ class Tests(unittest.TestCase):
                                      "--under", "/cart/label", "--under", "/cart/pay"])
                     self.assertEqual(code, 1)
                     self.assertEqual(json.loads(output.getvalue()),
-                                     [{"path": "/cart", "issue": issue}])
+                                     [finding])
 
     def test_review_example(self):
         folder = Path(__file__).parent / "examples" / "review"

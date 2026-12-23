@@ -222,7 +222,9 @@ def compare(source, target, pointer="", *, html=False, links=False, icu=None):
         elif key not in target:
             yield dict(path=path, issue="missing")
         elif type(source[key]) is not type(target[key]):
-            yield dict(path=path, issue="type")
+            yield dict(path=path, issue="type",
+                       expected="object" if isinstance(source[key], dict) else "string",
+                       actual="object" if isinstance(target[key], dict) else "string")
         elif isinstance(source[key], dict):
             yield from compare(source[key], target[key], path, html=html, links=links, icu=icu)
         elif source[key].strip() and not target[key].strip():
@@ -309,6 +311,8 @@ def main(argv=None):
             detail = f" ({item['side']})" if "side" in item else ""
             if item["issue"] == "placeholders":
                 detail = f" missing={item['missing']} unexpected={item['unexpected']}"
+            elif item["issue"] == "type":
+                detail = f" expected={item['expected']} actual={item['actual']}"
             encoding = getattr(sys.stdout, "encoding", None)
             if encoding:
                 detail = detail.encode(encoding, "backslashreplace").decode(encoding)
