@@ -15,11 +15,12 @@ def tokens(value):
                    for double, single in TOKEN.findall(value))
 
 
-def unique(pairs):
+def unique(pairs, pointer=None):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"duplicate key {key!r}")
+            location = key if pointer is None else child(pointer, key)
+            raise ValueError(f"duplicate key {location!r}")
         result[key] = value
     return result
 
@@ -73,16 +74,19 @@ def read(path):
             raise ValueError("TOML requires Python 3.11 or newer") from None
         data = tomllib.loads(text)
     else:
-        data = json.loads(text, object_pairs_hook=unique)
+        # Keep object pairs distinct from arrays until we know the parent path.
+        data = json.loads(text, object_pairs_hook=tuple)
 
     def validate(obj, pointer):
+        if isinstance(obj, tuple):
+            obj = unique(obj, pointer)
         if not isinstance(obj, dict):
             raise ValueError(f"expected object at {pointer or 'root'}")
         for key, value in obj.items():
             if not isinstance(value, str):
-                validate(value, child(pointer, key))
-    validate(data, "")
-    return data
+                obj[key] = validate(value, child(pointer, key))
+        return obj
+    return validate(data, "")
 
 
 def child(pointer, key):

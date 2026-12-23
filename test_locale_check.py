@@ -70,6 +70,24 @@ class Tests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     read(path)
 
+    def test_duplicate_json_pointer(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "sample.json"
+            for raw, pointer in [
+                ('{"menu":{"title":"a","title":"b"}}', "/menu/title"),
+                ('{"a/b":{"~key":"a","~key":"b"}}', "/a~1b/~0key"),
+                ('{"x":"a","x":"b"}', "/x"),
+            ]:
+                path.write_text(raw, encoding="utf8")
+                err = io.StringIO()
+                with self.subTest(raw=raw), contextlib.redirect_stderr(err):
+                    self.assertEqual(main([str(path), str(path)]), 2)
+                    self.assertIn(f"duplicate key {pointer!r}", err.getvalue())
+
+            siblings = {"menu": {"title": "a"}, "footer": {"title": "b"}}
+            path.write_text(json.dumps(siblings), encoding="utf8")
+            self.assertEqual(read(path), siblings)
+
     def test_allow_extra(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "en.json"
