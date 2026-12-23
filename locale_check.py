@@ -100,6 +100,7 @@ class Fragment(HTMLParser):
         self.stack = []
         self.tags = Counter()
         self.links = Counter()
+        self.described_images = Counter()
         self.malformed = False
 
     def handle_starttag(self, tag, attrs):
@@ -107,6 +108,11 @@ class Fragment(HTMLParser):
         for key, value in attrs:
             if key in ("href", "src"):
                 self.links[tag, key, value] += 1
+        if tag == "img":
+            image = dict(attrs)
+            src = image.get("src")
+            if src and src.strip() and (image.get("alt") or "").strip():
+                self.described_images[src] += 1
         if tag not in self.VOID:
             self.stack.append(tag)
 
@@ -189,7 +195,7 @@ def icu_match(left, right):
     return not remaining
 
 
-def review(before, after, path, *, html, links, icu):
+def review(before, after, path, *, html, links, icu, image_alt=False):
     if icu:
         signatures = []
         for side, message in (("source", before), ("target", after)):
@@ -206,7 +212,7 @@ def review(before, after, path, *, html, links, icu):
             yield dict(path=path, issue="placeholders",
                        missing=sorted((old-new).elements()),
                        unexpected=sorted((new-old).elements()))
-    if html or links:
+    if html or links or image_alt:
         left, right = Fragment.parse(before), Fragment.parse(after)
         if html:
             for side, fragment in (("source", left), ("target", right)):
@@ -216,9 +222,17 @@ def review(before, after, path, *, html, links, icu):
                 yield dict(path=path, issue="html-tags")
         if links and left.links != right.links:
             yield dict(path=path, issue="links")
+        if image_alt:
+            for src, count in left.described_images.items():
+                # A removed copy might have been one of the described images.
+                key = ("img", "src", src)
+                removed = max(0, left.links[key] - right.links[key])
+                if count - removed > right.described_images[src]:
+                    yield dict(path=path, issue="image-alt")
+                    break
 
 
-def compare(source, target, pointer="", *, html=False, links=False, icu=None):
+def compare(source, target, pointer="", *, html=False, links=False, icu=None, image_alt=False):
     for key in sorted(source.keys() | target.keys()):
         path = child(pointer, key)
         if key not in source:
@@ -230,11 +244,13 @@ def compare(source, target, pointer="", *, html=False, links=False, icu=None):
                        expected="object" if isinstance(source[key], dict) else "string",
                        actual="object" if isinstance(target[key], dict) else "string")
         elif isinstance(source[key], dict):
-            yield from compare(source[key], target[key], path, html=html, links=links, icu=icu)
+            yield from compare(source[key], target[key], path, html=html, links=links,
+                               icu=icu, image_alt=image_alt)
         elif source[key].strip() and not target[key].strip():
             yield dict(path=path, issue="blank")
         else:
-            yield from review(source[key], target[key], path, html=html, links=links, icu=icu)
+            yield from review(source[key], target[key], path, html=html, links=links,
+                              icu=icu, image_alt=image_alt)
 
 
 def validate_pointers(source, pointers):
@@ -286,6 +302,8 @@ def main(argv=None):
                              "or mistyped parents too (repeatable)")
     parser.add_argument("--html", action="store_true", help="compare tag nesting and balance")
     parser.add_argument("--links", action="store_true", help="compare href, src and HTTP(S) links")
+    parser.add_argument("--image-alt", action="store_true",
+                        help="flag missing or blank alt text on images with the same src")
     parser.add_argument("--icu", action="store_true", help="parse ICU instead of simple brace tokens")
     args = parser.parse_args(argv)
     # Check the raw argument before Path normalizes "./-" to "-".
@@ -303,7 +321,7 @@ def main(argv=None):
         print(f"{args.source}: {error}", file=sys.stderr)
         return 2
     try:
-        results = compare(*catalogs, html=args.html, links=args.links,
+        results = compare(*catalogs, html=args.html, links=args.links, image_alt=args.image_alt,
                           icu=icu_parser() if args.icu else None)
         findings = [item for item in results if under(item["path"], args.under)
                     and not (args.allow_extra and item["issue"] == "extra")]

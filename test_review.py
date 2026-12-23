@@ -52,6 +52,37 @@ class Markup(unittest.TestCase):
                                 '<a href="?x&y">More</a> https://example.org!', links=True))
         self.assertEqual(issues("https://a https://a", "https://a", links=True), ["links"])
 
+    def test_image_alt_missing_or_blank(self):
+        image = '<img src="chart.png" alt="Sales chart">'
+        for attr in ('', 'alt', 'alt=""', 'alt=" &nbsp; "'):
+            other = f'<img src="chart.png" {attr}>'
+            self.assertFalse(issues(image, other, html=True, links=True))
+            self.assertEqual(issues(image, other, image_alt=True), ["image-alt"])
+        self.assertFalse(issues(image, '<img src="other.png">', image_alt=True))
+
+    def test_image_alt_counts_by_source(self):
+        chart = '<img src="a" alt="Sales">'
+        translated = '<img alt="Ventes" src="a"/>'
+        line = '<img src="b" alt="">'
+        original = chart + line + chart
+        self.assertFalse(issues(original, line + translated * 2, image_alt=True))
+        moved = '<img src="b" alt="Ligne">' + translated + '<img src="a">'
+        self.assertEqual(issues(original, moved, image_alt=True), ["image-alt"])
+        self.assertFalse(issues(original, translated, image_alt=True))
+        self.assertEqual(issues(original, '<img src="a">', image_alt=True), ["image-alt"])
+
+    def test_image_alt_reports_only_the_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            left, right = Path(d)/"a.json", Path(d)/"b.json"
+            image = "<img src='chart.png' alt='Sales'>"
+            for path, text in ((left, image), (right, "<img src='chart.png'>")):
+                path.write_text(json.dumps({"cart": {"summary": text}}), encoding="utf8")
+            code, raw, err = run(left, right, "--image-alt", "--json")
+            self.assertEqual((code, err), (1, ""))
+            self.assertEqual(json.loads(raw), [{"path": "/cart/summary", "issue": "image-alt"}])
+            self.assertEqual(run(left, right, "--image-alt"),
+                             (1, 'image-alt "/cart/summary"\n1 finding(s)\n', ""))
+
     def test_scope(self):
         with tempfile.TemporaryDirectory() as d:
             left, right = Path(d)/"a.json", Path(d)/"b.json"
