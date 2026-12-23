@@ -58,8 +58,12 @@ def yaml_catalog(text):
 
 
 def read(path):
-    text = path.read_text(encoding="utf-8-sig")
-    suffix = path.suffix.lower()
+    if path is None:
+        text = sys.stdin.buffer.read().decode("utf-8-sig")
+        suffix = ".json"
+    else:
+        text = path.read_text(encoding="utf-8-sig")
+        suffix = path.suffix.lower()
     if suffix in (".yaml", ".yml"):
         data = yaml_catalog(text)
     elif suffix == ".toml":
@@ -273,7 +277,7 @@ def terminal_path(path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
-    parser.add_argument("target", type=Path)
+    parser.add_argument("target", help="translation file or - for UTF-8 JSON on standard input")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--allow-extra", action="store_true",
                         help="ignore keys found only in the target at any depth")
@@ -284,12 +288,14 @@ def main(argv=None):
     parser.add_argument("--links", action="store_true", help="compare href, src and HTTP(S) links")
     parser.add_argument("--icu", action="store_true", help="parse ICU instead of simple brace tokens")
     args = parser.parse_args(argv)
+    # Check the raw argument before Path normalizes "./-" to "-".
+    target = None if args.target == "-" else Path(args.target)
     catalogs = []
-    for path in (args.source, args.target):
+    for path in (args.source, target):
         try:
             catalogs.append(read(path))
         except (OSError, ValueError, RecursionError) as error:
-            print(f"{path}: {error}", file=sys.stderr)
+            print(f"{path or '-'}: {error}", file=sys.stderr)
             return 2
     try:
         validate_pointers(catalogs[0], args.under)

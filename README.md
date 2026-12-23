@@ -60,6 +60,12 @@ Compare the corrected catalog. The result is an empty JSON array.
 
     python locale_check.py examples/en.json examples/corrected.json --json
 
+To check a translation without saving it first, use `-` as the target.
+Standard input accepts UTF-8 JSON with or without a byte-order mark.
+The reference is always a file. Use `./-` for a target file named `-`.
+
+    cat examples/corrected.json | python locale_check.py examples/en.json - --json
+
 ## Install from source
 
 In a virtual environment, run the following command from the source directory.

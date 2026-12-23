@@ -2,6 +2,8 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -175,6 +177,32 @@ class Tests(unittest.TestCase):
             self.assertEqual(run("ascii"), f"missing {json.dumps('/' + key)}\n1 finding(s)\n")
             self.assertEqual(json.loads(run("ascii", "--json")),
                              [{"path": "/" + key, "issue": "missing"}])
+
+    def test_target_stdin(self):
+        script = Path(__file__).resolve().with_name("locale_check.py")
+        with tempfile.TemporaryDirectory() as folder:
+            def run(target, data=b""):
+                return subprocess.run([sys.executable, str(script), "-", target, "--json"],
+                                      cwd=folder, input=data, capture_output=True, timeout=10)
+
+            # A source named "-" and an explicit target "./-" are still files.
+            source = Path(folder) / "-"
+            source.write_text('{"title":"Menu"}', encoding="utf-8")
+            self.assertEqual(run("./-", b"{").returncode, 0)
+            for encoding in ("utf-8", "utf-8-sig"):
+                result = run("-", '{"title":"Menü"}'.encode(encoding))
+                self.assertEqual((result.returncode, json.loads(result.stdout)), (0, []))
+
+            (Path(folder) / "empty.json").write_bytes(b"{}")
+            piped, saved = run("-", b"{}"), run("empty.json")
+            self.assertEqual((piped.returncode, saved.returncode), (1, 1))
+            self.assertEqual(piped.stdout, saved.stdout)
+            for data, error in [(b"{", b"Expecting"), (b'{"a":"x","a":"y"}', b"duplicate key"),
+                                (b'{"a":null}', b"expected object"), (b"\xff", b"decode")]:
+                with self.subTest(data=data):
+                    result = run("-", data)
+                    self.assertEqual((result.returncode, result.stdout), (2, b""))
+                    self.assertIn(error, result.stderr)
 
     def test_cli(self):
         examples = Path(__file__).parent / "examples"
