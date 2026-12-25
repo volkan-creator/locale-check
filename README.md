@@ -58,6 +58,11 @@ The cart label lost the item count, and the payment button is blank.
     placeholders "/cart/label" missing=['{0}'] unexpected=[]
     blank "/cart/pay"
     2 finding(s)
+    blank=1 placeholders=1
+
+When there are findings, the line after the total lists counts in alphabetical
+order by issue name. Only findings that pass the filters count. A clean report
+still prints just `0 finding(s)`. The `--json` output contains only the findings.
 
 Text reports show readable paths such as "/checkout/pay💳" when the output
 encoding supports them. Control characters stay escaped so each finding fits
@@ -99,6 +104,7 @@ Expected output (exit 1)
     html-tags "/checkout/help"
     links "/checkout/help"
     3 finding(s)
+    html-tags=1 icu-syntax=1 links=1
 
 The translation lost its fallback plural, changed emphasis and redirected
 the help link. Check the corrected TOML version to see a clean report.

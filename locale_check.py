@@ -346,6 +346,9 @@ def main(argv=None):
                 detail = detail.encode(encoding, "backslashreplace").decode(encoding)
             print(item["issue"], terminal_path(item["path"]) + detail)
         print(f"{len(findings)} finding(s)")
+        if findings:
+            counts = Counter(item["issue"] for item in findings)
+            print(" ".join(f"{name}={counts[name]}" for name in sorted(counts)))
     return int(bool(findings))
 
 

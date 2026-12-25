@@ -81,7 +81,7 @@ class Markup(unittest.TestCase):
             self.assertEqual((code, err), (1, ""))
             self.assertEqual(json.loads(raw), [{"path": "/cart/summary", "issue": "image-alt"}])
             self.assertEqual(run(left, right, "--image-alt"),
-                             (1, 'image-alt "/cart/summary"\n1 finding(s)\n', ""))
+                             (1, 'image-alt "/cart/summary"\n1 finding(s)\nimage-alt=1\n', ""))
 
     def test_scope(self):
         with tempfile.TemporaryDirectory() as d:
