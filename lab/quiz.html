@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Locale Lab · Spot the broken translation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f3e9;color:#202c36;font:17px/1.5 system-ui}
+main{width:min(720px,92%);margin:3em auto}header,footer{padding:1em 0}
+header{border-top:5px solid #202c36}h1{font-size:clamp(2.4rem,7vw,4rem);letter-spacing:-.055em;line-height:1.02;margin:.4em 0}
+small,code,summary{font:600 .86rem/1.5 monospace;color:#165749}
+article{border:1px solid #d6d3c8;background:white;padding:clamp(1em,4vw,2em);margin:1em 0;border-radius:16px;overflow-wrap:anywhere}
+h2{font-size:1.15rem;font-weight:600;margin:1em 0}
+button{background:#f6f6f2;color:inherit;border:2px solid transparent;border-radius:10px;width:100%;text-align:left;font:inherit;padding:.8em;display:flex;gap:.8em;margin:.5em 0;align-items:baseline;cursor:pointer}
+button span{font-weight:700;color:#50595f}button:focus-visible,button:hover:enabled{outline:3px solid #4161af}
+button:disabled{cursor:default;opacity:1}button.good{background:#dcf3de;border-color:#257052}button.bad{background:#ffebe5;border-color:#ae3d20}
+#score{background:#202c36;color:white;position:sticky;top:0;padding:.7em 1em;border-radius:10px;font-weight:600}
+a{color:#165749}code{white-space:nowrap}article p{margin-bottom:0}
+</style>
+<main>
+<header><small>LOCALE LAB &nbsp; / &nbsp; LOCALE CHECK</small>
+<h1>Can you spot the broken translation?</h1>
+Choose the version that keeps the variables, links and markup intact.
+You can solve these without speaking every language. A fluent speaker still needs to check the meaning.</header>
+<noscript>Enable JavaScript locally to check your answers.</noscript>
+<div id="score" role="status">Pick an answer to begin</div>
+<!-- cards -->
+<footer>Have a tricky example? <a href="https://github.com/volkan-creator/locale-check/tree/main/lab">Add a case in your language</a>. Reload to restart.</footer>
+</main>
+<script>
+const cards = document.querySelectorAll('article')
+let answered = 0
+let correct = 0
+for (const card of cards) {
+  const options = card.querySelectorAll('button')
+  for (const option of options) {
+    option.addEventListener('click', () => {
+      if (option.disabled) return
+      const right = option.dataset.answer === 'correct'
+      answered++
+      if (right) correct++
+      for (const button of options) {
+        button.disabled = true
+        if (button.dataset.answer === 'correct') button.classList.add('good')
+        else if (button === option) button.classList.add('bad')
+      }
+      const note = card.querySelector('p')
+      note.querySelector('strong').textContent = right ? 'Correct.' : 'The other version works.'
+      note.hidden = false
+      note.tabIndex = -1
+      note.focus({preventScroll:true})
+      document.getElementById('score').textContent =
+        answered + ' / ' + cards.length + ' answered · ' + correct + ' correct'
+    })
+  }
+}
+</script>
+</html>

@@ -1,0 +1,8 @@
+{
+  "locale": "es",
+  "source": "<img src=\"map.png\" alt=\"Station entrance\">",
+  "correct": "<img src=\"map.png\" alt=\"Entrada de la estación\">",
+  "broken": "<img src=\"map.png\" alt=\"\">",
+  "issue": "image-alt",
+  "why": "An empty alt attribute makes the station map decorative and loses its description."
+}

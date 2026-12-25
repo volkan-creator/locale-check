@@ -6,6 +6,10 @@ Check translated messages before they reach users. Run the same checks on
 human or machine translations. Locale Check reports structural mistakes.
 A speaker of the language still needs to review meaning and tone.
 
+**[Play Locale Lab](lab/README.md)** · Can you spot a missing amount on a
+Turkish payment button? Try two puzzles on GitHub or add a case in your
+language. Each puzzle becomes a regression test.
+
 | Catalog or check | Requirements |
 | --- | --- |
 | JSON, simple placeholders, HTML and links | Python 3.10+, standard library |

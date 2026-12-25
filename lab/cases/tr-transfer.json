@@ -1,0 +1,8 @@
+{
+  "locale": "tr",
+  "source": "Send {amount} to {name}",
+  "correct": "{name} adlı kişiye {amount} gönder",
+  "broken": "{name} adlı kişiye gönder",
+  "issue": "placeholders",
+  "why": "Turkish puts the recipient first here. Reordering is fine, but the amount must still appear."
+}

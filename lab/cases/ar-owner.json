@@ -1,0 +1,8 @@
+{
+  "locale": "ar",
+  "source": "Owner: {{user.name}}",
+  "correct": "المالك: {{ user.name }}",
+  "broken": "المالك: {user.name}",
+  "issue": "placeholders",
+  "why": "Spaces inside double braces are allowed. Switching to single braces changes the placeholder syntax."
+}

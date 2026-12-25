@@ -1,0 +1,8 @@
+{
+  "locale": "fr",
+  "source": "Renew <strong>today</strong>",
+  "correct": "Renouvelez <strong>aujourd’hui</strong>",
+  "broken": "Renouvelez <strong>aujourd’hui",
+  "issue": "html-unbalanced",
+  "why": "The emphasis starts in both versions. Without the closing tag it can spill into the next message."
+}

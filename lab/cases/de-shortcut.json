@@ -1,0 +1,8 @@
+{
+  "locale": "de",
+  "source": "Press <kbd>Enter</kbd>",
+  "correct": "Drücke <kbd>Enter</kbd>",
+  "broken": "Drücke <em>Enter</em>",
+  "issue": "html-tags",
+  "why": "Both snippets are balanced. Only kbd marks the key as keyboard input."
+}

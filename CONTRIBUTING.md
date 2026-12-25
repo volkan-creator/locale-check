@@ -2,6 +2,13 @@
 
 [Ask a question](https://github.com/volkan-creator/locale-check/discussions/12)
 
+## Contribute without writing Python
+
+[Locale Lab](lab/README.md) accepts translation puzzles as individual JSON
+files. Choose a language you know, show how a message can break, and explain
+the impact. You can edit the file in GitHub and let CI run the test.
+The code-change steps below apply to changes to the checker itself.
+
 ## Start with a failing example
 
 Want to see the error before setting up a fork?

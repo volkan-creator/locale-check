@@ -1,0 +1,8 @@
+{
+  "locale": "ja",
+  "source": "View <a href=\"/receipt\">receipt</a>",
+  "correct": "<a href=\"/receipt\">領収書</a>を見る",
+  "broken": "<a href=\"/refund\">領収書</a>を見る",
+  "issue": "links",
+  "why": "The label says receipt in both versions. One link opens the refund page."
+}
