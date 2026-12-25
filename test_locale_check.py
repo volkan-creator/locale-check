@@ -62,6 +62,24 @@ class Tests(unittest.TestCase):
         self.assertEqual(types, {"/account": ("string", "object"),
                                  "/checkout/menu": ("object", "string")})
 
+    def test_summary_counts_after_filtering(self):
+        folder = Path(__file__).parent / "examples" / "review"
+        args = [str(folder / "source.json"), str(folder / "target.json")]
+        for flags, total, types in [([], 5, 2), (["--under", "/checkout"], 4, 1)]:
+            with self.subTest(flags=flags):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(main([*args, *flags]), 1)
+                self.assertEqual(output.getvalue().splitlines()[total:], [
+                    f"{total} finding(s)",
+                    f"blank=1 extra=1 placeholders=1 type={types}",
+                ])
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(main([args[0], args[0]]), 0)
+        self.assertEqual(output.getvalue(), "0 finding(s)\n")
+
     def test_invalid(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "sample.json"
@@ -191,8 +209,8 @@ class Tests(unittest.TestCase):
                     return buffer.getvalue().decode(encoding)
 
             self.assertEqual(run("utf8"),
-                             'missing "/pay💳\\ncafé\\u001b\\u0085"\n1 finding(s)\n')
-            self.assertEqual(run("ascii"), f"missing {json.dumps('/' + key)}\n1 finding(s)\n")
+                             'missing "/pay💳\\ncafé\\u001b\\u0085"\n1 finding(s)\nmissing=1\n')
+            self.assertEqual(run("ascii"), f"missing {json.dumps('/' + key)}\n1 finding(s)\nmissing=1\n")
             self.assertEqual(json.loads(run("ascii", "--json")),
                              [{"path": "/" + key, "issue": "missing"}])
 
