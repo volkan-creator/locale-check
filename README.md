@@ -118,7 +118,9 @@ the help link. Check the corrected TOML version to see a clean report.
   Optional end tags may produce warnings. This is a comparison, not an HTML sanitizer.
 - `--links` compares the inventory of decoded `href` and `src` values by tag
   and simple HTTP(S) URLs in visible text. It ignores order and trims common
-  trailing punctuation on bare URLs. Review intentionally localized URLs.
+  trailing punctuation and unmatched closing parentheses on bare URLs.
+  For example, `(https://example.org/wiki/Example_(book))` keeps the `(book)`
+  in the path. Review intentionally localized URLs.
   It does not test reachability or associate URLs with their link labels.
 - `--image-alt` flags missing or blank alt text when a reference image has a
   description. Images can move and descriptions can be translated. For repeated
