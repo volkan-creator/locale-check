@@ -1,4 +1,5 @@
 import contextlib
+import csv
 import io
 import json
 from pathlib import Path
@@ -249,3 +250,39 @@ class Tests(unittest.TestCase):
                                        str(examples/(name+".json")), "--json"]), code)
             if code != 2:
                 self.assertEqual(len(json.loads(output.getvalue())), code * 2)
+
+    def test_csv_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, target = Path(folder, "source.json"), Path(folder, "target.json")
+            key = 'Café, "pay"\n支払'
+            source.write_text(json.dumps({key: "{count} {count}"}), encoding="utf-8")
+            target.write_text(json.dumps({key: "{total}"}), encoding="utf-8")
+            args = [str(source), str(target), "--csv"]
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(args), 1)
+            self.assertEqual(list(csv.reader(io.StringIO(output.getvalue()))), [
+                ["path", "issue", "missing", "unexpected"],
+                ["/" + key, "placeholders", "{count} {count}", "{total}"],
+            ])
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+                main(args + ["--json"])
+            self.assertEqual(exc.exception.code, 2)
+
+    def test_csv_clean_and_unreadable_targets(self):
+        examples = Path(__file__).parent / "examples"
+        for name, code in [("corrected", 0), ("absent", 2)]:
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main([str(examples/"en.json"),
+                                       str(examples/(name+".json")), "--csv"]), code)
+            rows = list(csv.reader(io.StringIO(output.getvalue())))
+            self.assertEqual(rows, [] if code else [["path", "issue", "missing", "unexpected"]])
+
+    def test_csv_neutralizes_formula_cells(self):
+        from locale_check import write_csv
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            write_csv([dict(path=" =1+2", issue="@name", missing=["+1"], unexpected=["-2"])])
+        self.assertEqual(list(csv.reader(io.StringIO(output.getvalue())))[1],
+                         ["' =1+2", "'@name", "'+1", "'-2"])

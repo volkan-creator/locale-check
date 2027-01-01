@@ -64,6 +64,17 @@ When there are findings, the line after the total lists counts in alphabetical
 order by issue name. Only findings that pass the filters count. A clean report
 still prints just `0 finding(s)`. The `--json` output contains only the findings.
 
+For a spreadsheet review, use `--csv` instead of `--json`:
+
+    python locale_check.py examples/review/source.json examples/review/target.json --csv > review.csv
+
+The sheet has one row per finding and four columns: `path`, `issue`, `missing`
+and `unexpected`. The last two contain space-separated placeholders, including
+repeats, or empty cells for other findings. Paths retain Unicode and newlines.
+Formula-like cells get a leading apostrophe for spreadsheet import. A clean
+comparison writes just the header and exits 0; findings still exit 1, and
+input or option errors exit 2.
+
 Text reports show readable paths such as "/checkout/pay💳" when the output
 encoding supports them. Control characters stay escaped so each finding fits
 on one line. If a path cannot be encoded, the report uses ASCII escapes for

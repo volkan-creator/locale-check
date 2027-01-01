@@ -1,6 +1,7 @@
 """Check JSON, YAML and TOML translations offline."""
 import argparse
 from collections import Counter
+import csv
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -294,11 +295,28 @@ def terminal_path(path):
     return quoted
 
 
+def write_csv(findings):
+    def cell(value):
+        # CSV quoting protects delimiters but doesn't stop spreadsheet formulas.
+        if value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n")):
+            return "'" + value
+        return value
+
+    writer = csv.writer(sys.stdout, lineterminator="\n", quoting=csv.QUOTE_ALL)
+    writer.writerow(("path", "issue", "missing", "unexpected"))
+    for item in findings:
+        row = (item["path"], item["issue"],
+               " ".join(item.get("missing", [])), " ".join(item.get("unexpected", [])))
+        writer.writerow(map(cell, row))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("target", help="translation file or - for UTF-8 JSON on standard input")
-    parser.add_argument("--json", action="store_true")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--csv", action="store_true", help="write a CSV review sheet to stdout")
     parser.add_argument("--allow-extra", action="store_true",
                         help="ignore keys found only in the target at any depth")
     parser.add_argument("--under", action="append", default=[], metavar="POINTER",
@@ -334,6 +352,8 @@ def main(argv=None):
         return 2
     if args.json:
         print(json.dumps(findings, indent=2))
+    elif args.csv:
+        write_csv(findings)
     else:
         for item in findings:
             detail = f" ({item['side']})" if "side" in item else ""
