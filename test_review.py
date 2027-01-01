@@ -123,6 +123,24 @@ class Catalogs(unittest.TestCase):
             path.write_text("a:\n  b: 'yes'", encoding="utf-8-sig")
             self.assertEqual(read(path), {"a": {"b": "yes"}})
 
+    @unittest.skipUnless(YAML, "install yaml extra")
+    def test_yaml_error_reports_one_based_line_and_column(self):
+        import yaml
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"a.yml"
+            path.write_text("greeting: secret-catalog-text\ntitle: {broken: ]\n",
+                            encoding="utf8")
+            code, out, err = run(path, path)
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("invalid YAML at line 2, column 17", err)
+            self.assertNotIn("secret-catalog-text", err)
+            with patch("yaml.compose", side_effect=yaml.YAMLError("secret-catalog-text")):
+                code, out, err = run(path, path)
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("invalid YAML", err)
+            self.assertNotIn("line", err)
+            self.assertNotIn("secret-catalog-text", err)
+
     @unittest.skipUnless(TOML, "requires Python 3.11")
     def test_toml(self):
         self.assertIn("cart", read(RICH/"corrected.toml")["checkout"])

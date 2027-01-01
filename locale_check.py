@@ -55,7 +55,7 @@ def yaml_catalog(text):
         return unpack(yaml.compose(text, Loader=CatalogLoader))
     except yaml.YAMLError as error:
         mark = getattr(error, "problem_mark", None)
-        location = f" at line {mark.line + 1}" if mark else ""
+        location = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
         raise ValueError("invalid YAML" + location) from None
 
 
