@@ -1,4 +1,5 @@
 """Check JSON, YAML and TOML translations offline."""
+import _string
 import argparse
 from collections import Counter
 import csv
@@ -6,6 +7,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+import string
 import sys
 
 TOKEN = re.compile(r"(?<!\{)(?:\{\{\s*([\w.-]+)\s*\}\}|\{([\w.-]+)\})(?!\})")
@@ -14,6 +16,39 @@ TOKEN = re.compile(r"(?<!\{)(?:\{\{\s*([\w.-]+)\s*\}\}|\{([\w.-]+)\})(?!\})")
 def tokens(value):
     return Counter("{{" + double + "}}" if double else "{" + single + "}"
                    for double, single in TOKEN.findall(value))
+
+
+def python_format_tokens(value):
+    """Extract Python str.format fields without evaluating input."""
+    formatter = string.Formatter()
+    found = Counter()
+
+    def walk(text, depth, auto_index):
+        if depth < 0:
+            raise ValueError("max format recursion exceeded")
+        for _, field_name, format_spec, conversion in formatter.parse(text):
+            if field_name is None:
+                continue
+            if conversion not in (None, "s", "r", "a"):
+                raise ValueError("unknown conversion specifier")
+            first, rest = _string.formatter_field_name_split(field_name)
+            for _ in rest:
+                pass
+            if first == "":
+                if auto_index is False:
+                    raise ValueError("cannot mix manual and automatic field numbering")
+                field_name = f"{auto_index}{field_name}"
+                auto_index += 1
+            elif isinstance(first, int):
+                if auto_index:
+                    raise ValueError("cannot mix automatic and manual field numbering")
+                auto_index = False
+            found["{" + field_name + "}"] += 1
+            auto_index = walk(format_spec, depth - 1, auto_index)
+        return auto_index
+
+    walk(value, 2, 0)
+    return found
 
 
 def unique(pairs, pointer=None):
@@ -211,7 +246,9 @@ def icu_match(left, right):
     return not remaining
 
 
-def review(before, after, path, *, html, links, icu, image_alt=False):
+def review(before, after, path, *, html, links, icu, image_alt=False, python_format=False):
+    if icu and python_format:
+        raise ValueError("cannot combine --icu and --python-format")
     if icu:
         signatures = []
         for side, message in (("source", before), ("target", after)):
@@ -222,6 +259,18 @@ def review(before, after, path, *, html, links, icu, image_alt=False):
                 yield dict(path=path, issue="icu-syntax", side=side)
         if len(signatures) == 2 and not icu_match(*signatures):
             yield dict(path=path, issue="icu-arguments")
+    elif python_format:
+        parsed = []
+        for side, message in (("source", before), ("target", after)):
+            try:
+                parsed.append(python_format_tokens(message))
+            except ValueError:
+                yield dict(path=path, issue="python-format-syntax", side=side)
+        if len(parsed) == 2 and parsed[0] != parsed[1]:
+            old, new = parsed
+            yield dict(path=path, issue="placeholders",
+                       missing=sorted((old - new).elements()),
+                       unexpected=sorted((new - old).elements()))
     else:
         old, new = tokens(before), tokens(after)
         if old != new:
@@ -248,7 +297,10 @@ def review(before, after, path, *, html, links, icu, image_alt=False):
                     break
 
 
-def compare(source, target, pointer="", *, html=False, links=False, icu=None, image_alt=False):
+def compare(source, target, pointer="", *, html=False, links=False, icu=None, image_alt=False,
+            python_format=False):
+    if icu and python_format:
+        raise ValueError("cannot combine --icu and --python-format")
     for key in sorted(source.keys() | target.keys()):
         path = child(pointer, key)
         if key not in source:
@@ -261,12 +313,12 @@ def compare(source, target, pointer="", *, html=False, links=False, icu=None, im
                        actual="object" if isinstance(target[key], dict) else "string")
         elif isinstance(source[key], dict):
             yield from compare(source[key], target[key], path, html=html, links=links,
-                               icu=icu, image_alt=image_alt)
+                               icu=icu, image_alt=image_alt, python_format=python_format)
         elif source[key].strip() and not target[key].strip():
             yield dict(path=path, issue="blank")
         else:
             yield from review(source[key], target[key], path, html=html, links=links,
-                              icu=icu, image_alt=image_alt)
+                              icu=icu, image_alt=image_alt, python_format=python_format)
 
 
 def validate_pointers(source, pointers):
@@ -337,7 +389,11 @@ def main(argv=None):
     parser.add_argument("--links", action="store_true", help="compare href, src and HTTP(S) links")
     parser.add_argument("--image-alt", action="store_true",
                         help="flag missing or blank alt text on images with the same src")
-    parser.add_argument("--icu", action="store_true", help="parse ICU instead of simple brace tokens")
+    placeholders = parser.add_mutually_exclusive_group()
+    placeholders.add_argument("--icu", action="store_true",
+                              help="parse ICU instead of simple brace tokens")
+    placeholders.add_argument("--python-format", action="store_true",
+                              help="parse Python str.format fields instead of simple brace tokens")
     args = parser.parse_args(argv)
     # Check the raw argument before Path normalizes "./-" to "-".
     target = None if args.target == "-" else Path(args.target)
@@ -355,7 +411,8 @@ def main(argv=None):
         return 2
     try:
         results = compare(*catalogs, html=args.html, links=args.links, image_alt=args.image_alt,
-                          icu=icu_parser() if args.icu else None)
+                          icu=icu_parser() if args.icu else None,
+                          python_format=args.python_format)
         findings = [item for item in results if under(item["path"], args.under)
                     and not (args.allow_extra and item["issue"] == "extra")]
     except (ValueError, RecursionError) as error:

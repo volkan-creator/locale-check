@@ -1,4 +1,5 @@
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -193,3 +194,122 @@ class MessageFormat(unittest.TestCase):
         for message in ("{n,plural,one {one}}", "{n,plural,bad {hi} other {#}}", "{"):
             item, = compare({"k": "ok"}, {"k": message}, icu=icu_parser())
             self.assertEqual(item, {"path": "/k", "issue": "icu-syntax", "side": "target"})
+
+
+class PythonFormat(unittest.TestCase):
+    def test_opt_in_keeps_default_matcher(self):
+        self.assertEqual(issues("{{name}}", "{{other}}"), ["placeholders"])
+
+    def test_escaped_braces(self):
+        self.assertFalse(issues("{{name}}", "{{other}}", python_format=True))
+        self.assertFalse(issues("{{{name}}}", "{{{name}}}", python_format=True))
+        self.assertFalse(issues("{{}}", "literal", python_format=True))
+        item, = compare({"k": "{{name}}"}, {"k": "{name}"}, python_format=True)
+        self.assertEqual(item, {"path": "/k", "issue": "placeholders",
+                                "missing": [], "unexpected": ["{name}"]})
+
+    def test_format_specs_conversions_and_field_paths(self):
+        self.assertFalse(issues("{cost:.2f}", "{cost:.1f}", python_format=True))
+        self.assertFalse(issues("{name!r}", "{name!s}", python_format=True))
+        self.assertFalse(issues("{name!a}", "{name}", python_format=True))
+        self.assertFalse(issues("{user.name} {items[0]}", "{items[0]} {user.name}",
+                                python_format=True))
+        self.assertFalse(issues("{a.__class__.__mro__}", "{a.__class__.__mro__}",
+                                python_format=True))
+        item, = compare({"k": "{cost:.2f}"}, {"k": "{price:.2f}"}, python_format=True)
+        self.assertEqual(item, {"path": "/k", "issue": "placeholders",
+                                "missing": ["{cost}"], "unexpected": ["{price}"]})
+
+    def test_reordering_and_auto_numbering(self):
+        for left, right in [
+            ("{a} {b}", "{b} {a}"),
+            ("{} {}", "{1} {0}"),
+            ("{.name} {[0]}", "{1[0]} {0.name}"),
+            ("{} {name}", "{name} {0}"),
+        ]:
+            with self.subTest(left=left, right=right):
+                self.assertFalse(issues(left, right, python_format=True))
+        item, = compare({"k": "{x} {x}"}, {"k": "{x}"}, python_format=True)
+        self.assertEqual(item, {"path": "/k", "issue": "placeholders",
+                                "missing": ["{x}"], "unexpected": []})
+
+    def test_nested_width_and_precision_references(self):
+        for left, right in [
+            ("{cost:{width}.{prec}f}", "{cost:{width}.{prec}f}"),
+            ("{:{w}}", "{0:{w}}"),
+            ("{:{}}", "{0:{1}}"),
+        ]:
+            with self.subTest(left=left, right=right):
+                self.assertFalse(issues(left, right, python_format=True))
+        item, = compare({"k": "{cost:{width}.2f}"}, {"k": "{cost:.2f}"}, python_format=True)
+        self.assertEqual(item, {"path": "/k", "issue": "placeholders",
+                                "missing": ["{width}"], "unexpected": []})
+        item, = compare({"k": "{cost:{width}.2f}"}, {"k": "{cost:{w}.2f}"}, python_format=True)
+        self.assertEqual(item, {"path": "/k", "issue": "placeholders",
+                                "missing": ["{width}"], "unexpected": ["{w}"]})
+
+    def test_invalid_format_strings(self):
+        invalid = (
+            "{cost", "cost}", "{cost!x}", "{cost!}",
+            "{0} {}", "{} {0}", "{0:{}}", "{:{0}}",
+            "{a.}", "{a..b}", "{a[]}", "{a[0]x}",
+            "{a:{b:{c}}}", "{a:}}",
+        )
+        for message in invalid:
+            with self.subTest(message=message):
+                item, = compare({"k": "ok"}, {"k": message}, python_format=True)
+                self.assertEqual(item, {"path": "/k", "issue": "python-format-syntax",
+                                        "side": "target"})
+        item, = compare({"k": "{bad"}, {"k": "ok"}, python_format=True)
+        self.assertEqual(item, {"path": "/k", "issue": "python-format-syntax", "side": "source"})
+        both = list(compare({"k": "{bad"}, {"k": "bad}"}, python_format=True))
+        self.assertEqual(both, [
+            {"path": "/k", "issue": "python-format-syntax", "side": "source"},
+            {"path": "/k", "issue": "python-format-syntax", "side": "target"},
+        ])
+
+    def test_cli_and_icu_exclusivity(self):
+        with tempfile.TemporaryDirectory() as d:
+            left, right = Path(d)/"a.json", Path(d)/"b.json"
+            left.write_text(json.dumps({
+                "ok": "{{literal}} {cost:{width}.2f}",
+                "missing_width": "{cost:{width}.2f}",
+                "broken": "{cost:.2f}",
+            }), encoding="utf8")
+            right.write_text(json.dumps({
+                "ok": "{cost:{width}.1f} {{other}}",
+                "missing_width": "{cost:.2f}",
+                "broken": "{cost",
+            }), encoding="utf8")
+
+            code, out, err = run(left, right, "--python-format")
+            self.assertEqual((code, err), (1, ""))
+            self.assertEqual(out.splitlines(), [
+                'python-format-syntax "/broken" (target)',
+                'placeholders "/missing_width" missing=[\'{width}\'] unexpected=[]',
+                '2 finding(s)',
+                'placeholders=1 python-format-syntax=1',
+            ])
+
+            code, raw, err = run(left, right, "--python-format", "--json")
+            self.assertEqual((code, err), (1, ""))
+            self.assertEqual(json.loads(raw), [
+                {"path": "/broken", "issue": "python-format-syntax", "side": "target"},
+                {"path": "/missing_width", "issue": "placeholders",
+                 "missing": ["{width}"], "unexpected": []},
+            ])
+
+            code, raw, err = run(left, right, "--python-format", "--csv")
+            self.assertEqual((code, err), (1, ""))
+            self.assertEqual(list(csv.reader(io.StringIO(raw))), [
+                ["path", "issue", "missing", "unexpected"],
+                ["/broken", "python-format-syntax", "", ""],
+                ["/missing_width", "placeholders", "{width}", ""],
+            ])
+
+            self.assertEqual(run(left, left, "--python-format")[0], 0)
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+                main([str(left), str(right), "--python-format", "--icu"])
+            self.assertEqual(exc.exception.code, 2)
+            with self.assertRaises(ValueError):
+                list(compare({}, {}, icu=lambda *a, **k: [], python_format=True))

@@ -144,6 +144,14 @@ the help link. Check the corrected TOML version to see a clean report.
   Plural categories may vary. A new category is compared against the reference
   fallback. Language-specific plural rules and formatting styles are not checked.
   Use separate runs for ICU and double-brace template catalogs.
+- `--python-format` replaces the simple placeholder matcher with Python's
+  `string.Formatter.parse` without evaluating input (standard library only).
+  It treats `{{` and `}}` as literal braces, parses format specifications such
+  as `{cost:.2f}`, tracks nested references such as `{cost:{width}.2f}`, and
+  allows reordering fields (including explicit indices for auto-numbered `{}`).
+  Malformed format strings are reported as `python-format-syntax` with `side`,
+  and mismatched fields are reported as `placeholders`. Mutually exclusive with
+  `--icu`.
 - These checks apply to matched, nonblank translations. An empty translation
   of nonempty text produces one `blank` finding. A syntax or tag balance finding
   includes a `side` field in JSON. Reports omit link destinations.
