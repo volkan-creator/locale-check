@@ -132,7 +132,18 @@ class Fragment(HTMLParser):
 
     def handle_data(self, data):
         for link in self.URL.findall(data):
-            self.links["text", link.rstrip(".,!?;:")] += 1
+            # Only trim a suffix. A balanced ')' belongs to the URL.
+            depth = end = 0
+            for index, char in enumerate(link, 1):
+                if char == "(":
+                    depth += 1
+                elif char == ")":
+                    if not depth:
+                        continue
+                    depth -= 1
+                if char not in ".,!?;:":
+                    end = index
+            self.links["text", link[:end]] += 1
 
     @classmethod
     def parse(cls, text):

@@ -52,6 +52,21 @@ class Markup(unittest.TestCase):
                                 '<a href="?x&y">More</a> https://example.org!', links=True))
         self.assertEqual(issues("https://a https://a", "https://a", links=True), ["links"])
 
+    def test_parentheses_around_bare_links(self):
+        for url in ("https://example.org/help", "https://example.org/wiki/Example_(book)"):
+            plain = f"{url} {url}"
+            wrapped = f"({url}). (({url}!))"
+            with self.subTest(url=url):
+                self.assertFalse(issues(plain, wrapped, links=True))
+                self.assertFalse(issues(wrapped, plain, links=True))
+                self.assertEqual(issues(wrapped, url, links=True), ["links"])
+
+    def test_parentheses_in_destinations(self):
+        url = "https://example.org/wiki/Example_(book)"
+        self.assertEqual(issues(url, url[:-1], links=True), ["links"])
+        for tag in ('<a href="{}">Help</a>', '<img src="{}">'):
+            self.assertEqual(issues(tag.format(url), tag.format(url + ")"), links=True), ["links"])
+
     def test_image_alt_missing_or_blank(self):
         image = '<img src="chart.png" alt="Sales chart">'
         for attr in ('', 'alt', 'alt=""', 'alt=" &nbsp; "'):
